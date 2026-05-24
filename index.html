@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="theme-color" content="#ffffff" id="meta-theme">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Солнце">
+<title>Солнечный прогноз</title>
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<!-- CSS -->
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/components/header.css">
+<link rel="stylesheet" href="css/components/verdict.css">
+<link rel="stylesheet" href="css/components/weather-cards.css">
+<link rel="stylesheet" href="css/components/timeline.css">
+<link rel="stylesheet" href="css/components/tabs.css">
+<link rel="stylesheet" href="css/components/stats.css">
+<link rel="stylesheet" href="css/components/chart.css">
+<link rel="stylesheet" href="css/components/days-list.css">
+<link rel="stylesheet" href="css/components/settings.css">
+<link rel="stylesheet" href="css/components/forms.css">
+</head>
+<body>
+<div class="wrap">
+
+<!-- ═══════ HEADER ═══════ -->
+<div class="header">
+  <div class="header-left">
+    <div class="logo">🌤</div>
+    <div>
+      <div class="htitle">Солнечный прогноз</div>
+      <div class="hsub" id="hdr-sub">
+        <span id="hdr-city">Борисполь, Украина</span>
+      </div>
+    </div>
+  </div>
+  <div class="hbtns">
+    <button class="btn" id="theme-btn" onclick="toggleTheme()">🌙 Тёмная</button>
+    <button class="btn" onclick="loadAll()">↻ Обновить</button>
+  </div>
+</div>
+
+<!-- ═══════ SECTION TABS ═══════ -->
+<div class="stabs">
+  <button class="stab active" onclick="showSec('forecast',this)">Прогноз</button>
+  <button class="stab" onclick="showSec('stats-main',this)">Статистика</button>
+  <button class="stab" onclick="showSec('settings',this)">Настройки</button>
+</div>
+
+<!-- ═══════ FORECAST ═══════ -->
+<div id="sec-forecast">
+
+  <!-- Verdict -->
+  <div class="verdict loading" id="verdict">
+    <div class="v-glow"></div>
+    <span class="v-emoji" id="v-emoji">⏳</span>
+    <div class="v-title" id="v-title"><span class="spinner"></span>Загружаем прогноз...</div>
+    <div class="v-sub" id="v-sub">Подключаемся к Open-Meteo API</div>
+  </div>
+
+  <!-- Weather widgets -->
+  <div class="weather-row">
+    <div class="wcard hi">
+      <div class="wcard-icon" id="wx-icon">⏳</div>
+      <div>
+        <div class="wcard-label">Сейчас <span class="src-badge om" id="wx-src">OM</span></div>
+        <div class="wcard-val green" id="wx-temp">—</div>
+        <div class="wcard-sub" id="wx-desc">загрузка</div>
+      </div>
+    </div>
+    <div class="wcard irr">
+      <div class="wcard-icon">🌞</div>
+      <div>
+        <div class="wcard-label">Облучение <span class="src-badge om" id="irr-src-badge">OM</span></div>
+        <div class="wcard-val blue" id="wx-irr">—</div>
+        <div class="wcard-sub">W/m² прямо сейчас</div>
+      </div>
+    </div>
+    <div class="wcard">
+      <div class="wcard-icon" id="wx-cloud-icon">☁️</div>
+      <div>
+        <div class="wcard-label">Облачность</div>
+        <div class="wcard-val" id="wx-cloud">—</div>
+        <div class="wcard-sub">% покрытие</div>
+      </div>
+    </div>
+    <div class="wcard">
+      <div class="wcard-icon">💨</div>
+      <div>
+        <div class="wcard-label">Ветер</div>
+        <div class="wcard-val" id="wx-wind">—</div>
+        <div class="wcard-sub">км/ч</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Today hourly timeline -->
+  <div class="today-card" id="today-card">
+    <div class="today-head">
+      <div class="today-title">Сегодня по часам</div>
+      <div class="today-src" id="tl-src">Open-Meteo</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:0;position:relative">
+      <button class="tl-arrow tl-arrow-left" onclick="scrollTimeline(-1)" aria-label="Назад">‹</button>
+      <div class="timeline" id="timeline" style="flex:1;overflow-x:auto;scroll-behavior:smooth;-webkit-overflow-scrolling:touch"></div>
+      <button class="tl-arrow tl-arrow-right" onclick="scrollTimeline(1)" aria-label="Вперёд">›</button>
+    </div>
+  </div>
+
+  <!-- Day tabs -->
+  <div class="dtabs" id="dtabs"></div>
+
+  <!-- Stats -->
+  <div class="stat-grid">
+    <div class="scard">
+      <div class="scard-label" id="sl-gen">Генерация сегодня</div>
+      <div class="scard-val green" id="sv-gen">—<span class="scard-unit">кВт·ч</span></div>
+      <div class="scard-sub">прогноз за день</div>
+    </div>
+    <div class="scard">
+      <div class="scard-label">Мощность поля</div>
+      <div class="scard-val amber" id="sv-peak">—<span class="scard-unit">кВт</span></div>
+      <div class="scard-sub">пиковая (STC 1000 W/m²)</div>
+    </div>
+    <div class="scard">
+      <div class="scard-label">КПД системы</div>
+      <div class="scard-val blue" id="sv-eff">—<span class="scard-unit">%</span></div>
+      <div class="scard-sub">инвертор + панели</div>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="chart-card">
+    <div class="chart-head">
+      <div class="chart-title">Почасовой прогноз генерации</div>
+      <div class="chart-badge" id="chart-badge">Open-Meteo GTI model</div>
+    </div>
+    <div class="chart-area" id="chart-area">
+      <svg id="chart-svg" viewBox="0 0 800 210" preserveAspectRatio="none" style="overflow:visible"></svg>
+      <div class="chart-tooltip" id="chart-tt">
+        <div class="tt-time" id="tt-time">12:00</div>
+        <div class="tt-gen" id="tt-gen">0.00 кВт·ч</div>
+        <div class="tt-cloud" id="tt-cloud">☁ 0%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5-day -->
+  <div class="days-card">
+    <div class="days-head">
+      <div class="days-title">Прогноз на 5 дней</div>
+      <div class="days-note">Оценка генерации</div>
+    </div>
+    <div id="days-list"></div>
+  </div>
+
+</div><!-- /forecast -->
+
+<!-- ═══════ STATS MAIN ═══════ -->
+<div id="sec-stats-main" style="display:none">
+
+  <!-- Monthly summary hero -->
+  <div style="background:linear-gradient(135deg,var(--green-bg),var(--card));border:1.5px solid rgba(29,184,122,.2);border-radius:var(--radius);padding:20px 22px;margin-bottom:14px;box-shadow:var(--shadow-sm)">
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--green);margin-bottom:8px" id="stats-month-hero-label">Май 2026</div>
+    <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:14px">
+      <div style="font-size:42px;font-weight:800;letter-spacing:-.8px;line-height:1" id="stats-hero-total">—</div>
+      <div style="font-size:16px;color:var(--muted);font-weight:600">кВт·ч</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+      <div style="background:var(--card);border-radius:12px;padding:10px 12px;box-shadow:var(--shadow-sm)">
+        <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px">Среднее/день</div>
+        <div style="font-size:20px;font-weight:800" id="stats-hero-avg">—</div>
+        <div style="font-size:10px;color:var(--muted)">кВт·ч</div>
+      </div>
+      <div style="background:var(--card);border-radius:12px;padding:10px 12px;box-shadow:var(--shadow-sm)">
+        <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px">Дней записей</div>
+        <div style="font-size:20px;font-weight:800" id="stats-hero-days">—</div>
+        <div style="font-size:10px;color:var(--muted)">из <span id="stats-hero-maxdays">31</span></div>
+      </div>
+      <div style="background:var(--card);border-radius:12px;padding:10px 12px;box-shadow:var(--shadow-sm)">
+        <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px">Точность</div>
+        <div style="font-size:20px;font-weight:800" id="stats-hero-acc">—</div>
+        <div style="font-size:10px;color:var(--muted)">прогноза</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Input -->
+  <div class="sc">
+    <div class="sc-title" style="margin-bottom:10px">✏️ Внести генерацию</div>
+    <div id="actual-gen-forecast" style="background:var(--subtle);border-radius:10px;padding:9px 13px;font-size:12px;margin-bottom:10px">
+      ⚡ Прогноз на сегодня: <b id="ag-forecast-val">—</b> кВт·ч
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input type="date" class="input-field" id="ag-date" style="flex:0 0 auto;width:150px;font-size:12px">
+      <input type="number" class="input-field" id="ag-input" placeholder="кВт·ч за день" step="0.1" min="0" max="999" style="flex:1;min-width:100px">
+      <button class="btn btn-green" onclick="window.saveActualGen()" style="white-space:nowrap">Сохранить</button>
+    </div>
+    <div class="geo-note" id="ag-status"></div>
+  </div>
+
+  <!-- Month chart -->
+  <div class="sc">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+      <div>
+        <div style="font-size:15px;font-weight:800;letter-spacing:-.2px">📅 Диаграмма</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px" id="ag-month-total">Итого: — кВт·ч</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button class="btn" onclick="window.changeMonth(-1)" style="padding:5px 10px;font-size:16px;line-height:1">‹</button>
+        <span id="ag-month-label" style="font-size:13px;font-weight:700;min-width:86px;text-align:center"></span>
+        <button class="btn" onclick="window.changeMonth(1)" style="padding:5px 10px;font-size:16px;line-height:1">›</button>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+      <div style="display:flex;gap:12px;font-size:11px;color:var(--muted);align-items:center">
+        <span style="display:flex;align-items:center;gap:4px"><span style="width:12px;height:12px;border-radius:3px;background:#f59e0b;display:inline-block"></span>Факт</span>
+        <span style="display:flex;align-items:center;gap:4px"><span style="width:12px;height:12px;border-radius:3px;background:rgba(139,92,246,.45);display:inline-block"></span>Прогноз</span>
+      </div>
+      <div class="toggle-row" id="overlay-toggle-row" onclick="window.toggleForecastOverlay()" style="margin-bottom:0;gap:8px">
+        <div class="toggle-track" id="overlay-track"><div class="toggle-thumb"></div></div>
+        <div class="toggle-label" style="font-size:12px;font-weight:600">Наложить прогноз</div>
+      </div>
+    </div>
+    <div style="position:relative;width:100%;height:160px" id="ag-chart-wrap">
+      <svg id="ag-chart-svg" width="100%" height="160" style="overflow:visible;display:block"></svg>
+      <div id="ag-tt" style="display:none;position:absolute;background:var(--card);border:1.5px solid var(--border);border-radius:10px;padding:8px 12px;font-size:12px;box-shadow:var(--shadow);pointer-events:none;z-index:10;min-width:130px">
+        <div id="ag-tt-date" style="font-weight:800;margin-bottom:3px"></div>
+        <div id="ag-tt-actual" style="color:#f59e0b;font-weight:700"></div>
+        <div id="ag-tt-forecast" style="color:rgba(139,92,246,.85)"></div>
+      </div>
+    </div>
+    <div id="ag-chart-labels" style="display:flex;justify-content:space-between;font-size:9px;color:var(--muted);padding:2px 2px 0;"></div>
+  </div>
+
+  <!-- History list -->
+  <div class="sc">
+    <div style="font-size:15px;font-weight:800;margin-bottom:12px">📋 История по дням</div>
+    <div id="ag-history-list" style="font-size:12px;color:var(--muted)">Нет данных.</div>
+  </div>
+
+</div><!-- /sec-stats-main -->
+
+<!-- ═══════ SETTINGS ═══════ -->
+<div id="sec-settings" class="settings-wrap">
+
+  <!-- SUB-TABS -->
+  <div style="display:flex;gap:6px;margin-bottom:16px;overflow-x:auto;padding-bottom:2px">
+    <button class="stab active" id="ss1" onclick="showSubSec('field',this)" style="padding:7px 14px;font-size:12px;border-radius:16px">⚡ Поле</button>
+    <button class="stab" id="ss2" onclick="showSubSec('sources',this)" style="padding:7px 14px;font-size:12px;border-radius:16px">🌐 Источники</button>
+    <button class="stab" id="ss3" onclick="showSubSec('location',this)" style="padding:7px 14px;font-size:12px;border-radius:16px">📍 Место</button>
+  </div>
+
+  <!-- ── FIELD SETTINGS ── -->
+  <div id="sub-field">
+
+    <div class="sc">
+      <div class="sc-title">⚡ Параметры солнечного поля</div>
+      <div class="srow">
+        <div class="srow-head"><span class="srow-name">Количество панелей</span><span class="srow-val" id="sv-panels">6</span></div>
+        <input type="range" min="1" max="30" value="6" id="set-panels" oninput="onSC()">
+      </div>
+      <div class="srow">
+        <div class="srow-head"><span class="srow-name">Мощность одной панели, Вт</span><span class="srow-val" id="sv-wp">460 Вт</span></div>
+        <input type="range" min="100" max="800" value="460" step="5" id="set-wp" oninput="onSC()">
+      </div>
+      <div class="srow">
+        <div class="srow-head"><span class="srow-name">Ширина панели, м</span><span class="srow-val" id="sv-pw">1.13 м</span></div>
+        <input type="range" min="0.50" max="2.50" value="1.13" step="0.01" id="set-pw" oninput="onSC()">
+      </div>
+      <div class="srow">
+        <div class="srow-head"><span class="srow-name">Высота панели, м</span><span class="srow-val" id="sv-ph">1.76 м</span></div>
+        <input type="range" min="0.50" max="2.50" value="1.76" step="0.01" id="set-ph" oninput="onSC()">
+      </div>
+      <div class="srow">
+        <div class="srow-head"><span class="srow-name">Потери системы (кабели + инвертор)</span><span class="srow-val" id="sv-loss">8%</span></div>
+        <input type="range" min="0" max="30" value="8" id="set-loss" oninput="onSC()">
+      </div>
+    </div>
+
+    <div class="sc">
+      <div class="sc-title">🧭 Угол и ориентация <span style="font-size:12px;color:var(--muted);font-weight:500">(GTI расчёт)</span></div>
+      <div class="srow">
+        <div class="srow-head"><span class="srow-name">Угол наклона (тилт)</span><span class="srow-val" id="sv-tilt">35°</span></div>
+        <input type="range" min="0" max="90" value="35" id="set-tilt" oninput="onSC()">
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:4px">
+          <span>0° горизонт</span><span>35° лето ✓</span><span>65° зима</span><span>90° вертикаль</span>
+        </div>
+      </div>
+      <div class="srow">
+        <div class="srow-head"><span class="srow-name">Азимут (ориентация)</span><span class="srow-val" id="sv-azimuth">180° — Юг</span></div>
+        <input type="range" min="0" max="360" value="180" id="set-azimuth" oninput="onSC()">
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:4px">
+          <span>0° С</span><span>90° В</span><span>180° Ю ✓</span><span>270° З</span><span>360° С</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sc">
+      <div class="sc-title">🌍 Альбедо и тип панелей</div>
+      <div class="srow">
+        <div class="srow-head"><span class="srow-name">Альбедо (отражательность земли)</span><span class="srow-val" id="sv-albedo">0.20</span></div>
+        <input type="range" min="0.05" max="0.80" value="0.20" step="0.01" id="set-albedo" oninput="onSC()">
+        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+          <button class="albedo-btn" onclick="setAlbedo(0.20)">🌿 Трава (0.20)</button>
+          <button class="albedo-btn" onclick="setAlbedo(0.30)">🪨 Бетон (0.30)</button>
+          <button class="albedo-btn" onclick="setAlbedo(0.60)">❄️ Снег (0.60)</button>
+          <button class="albedo-btn" onclick="setAlbedo(0.10)">🏠 Тёмный дах (0.10)</button>
+        </div>
+      </div>
+      <div class="srow">
+        <div class="srow-head"><span class="srow-name">Загрязнение панелей (soiling)</span><span class="srow-val" id="sv-soiling">3%</span></div>
+        <input type="range" min="0" max="20" value="3" step="1" id="set-soiling" oninput="onSC()">
+        <div style="font-size:10px;color:var(--muted);margin-top:4px">Чистые 0–2% · Умеренно 3–5% · Грязные 10–20%</div>
+      </div>
+      <div class="srow">
+        <div class="srow-head"><span class="srow-name">Температурный коэффициент мощности</span><span class="srow-val" id="sv-temp-coeff">-0.35%/°C</span></div>
+        <input type="range" min="-0.60" max="-0.20" value="-0.35" step="0.01" id="set-temp-coeff" oninput="onSC()">
+        <div style="font-size:10px;color:var(--muted);margin-top:4px">Обычно -0.30…-0.45%/°C. Чем жарче панель выше 25°C, тем ниже мощность.</div>
+      </div>
+      <div class="srow">
+        <div class="srow-head"><span class="srow-name">Нагрев панели (NOCT)</span><span class="srow-val" id="sv-noct">45°C</span></div>
+        <input type="range" min="35" max="60" value="45" step="1" id="set-noct" oninput="onSC()">
+        <div style="font-size:10px;color:var(--muted);margin-top:4px">Температура ячейки при 20°C воздуха и 800 W/m². Типично 42–48°C.</div>
+      </div>
+      <div class="toggle-row" id="bifacial-toggle" onclick="toggleBifacial()">
+        <div class="toggle-track"><div class="toggle-thumb"></div></div>
+        <div>
+          <div class="toggle-label">Бифациальные панели</div>
+          <div class="toggle-desc">Двусторонние — генерируют с обеих сторон (+5–15% к выработке)</div>
+        </div>
+      </div>
+      <div id="bifacial-body" style="display:none">
+        <div class="srow" style="margin-top:8px">
+          <div class="srow-head"><span class="srow-name">Bifacial gain (прирост с задней стороны)</span><span class="srow-val" id="sv-bifacial-gain">10%</span></div>
+          <input type="range" min="5" max="25" value="10" step="1" id="set-bifacial-gain" oninput="onSC()">
+        </div>
+      </div>
+    </div>
+
+    <div class="sc">
+      <div class="sc-title">🏠 Потребление <span style="font-size:12px;color:var(--muted);font-weight:500">(опционально)</span></div>
+      <div class="toggle-row" id="cons-toggle" onclick="toggleCons()">
+        <div class="toggle-track"><div class="toggle-thumb"></div></div>
+        <div>
+          <div class="toggle-label">Учёт суточного потребления</div>
+          <div class="toggle-desc">Показывает рекомендацию — хватит ли солнца</div>
+        </div>
+      </div>
+      <div id="cons-body" style="display:none">
+        <div class="srow">
+          <div class="srow-head"><span class="srow-name">Потребление дома, кВт·ч/сут</span><span class="srow-val" id="sv-cons">10 кВт·ч</span></div>
+          <input type="range" min="1" max="50" value="10" id="set-cons" oninput="onSC()">
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /sub-field -->
+
+  <!-- ── SOURCES SETTINGS ── -->
+  <div id="sub-sources" style="display:none">
+
+    <div class="sc">
+      <div class="sc-title">☀️ Модель радиации (облучение)</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.7">
+        Все варианты — один сервер Open-Meteo, но разные <b style="color:var(--text)">переменные</b>. Если в другой программе цифры выше — скорее всего они используют <b style="color:var(--green)">shortwave_radiation</b>.<br><br>
+        <b style="color:var(--text)">Облачность учитывается</b> автоматически — DNI и DHI уже рассчитаны с учётом облаков в числовой модели прогноза погоды.
+      </div>
+      <div class="srow">
+        <div style="display:flex;flex-direction:column;gap:8px" id="rad-model-list">
+          <label class="radio-opt active" id="rm-gti" onclick="selectRadModel('gti',this)">
+            <div class="radio-dot"></div>
+            <div>
+              <div class="radio-title">🧮 GTI расчёт (наш метод)</div>
+              <div class="radio-desc">Вычисляется из DNI+DHI с учётом угла и азимута твоих панелей. Наиболее точен для наклонных поверхностей.</div>
+            </div>
+          </label>
+          <label class="radio-opt" id="rm-shortwave" onclick="selectRadModel('shortwave',this)">
+            <div class="radio-dot"></div>
+            <div>
+              <div class="radio-title">🌐 shortwave_radiation (GHI)</div>
+              <div class="radio-desc">Глобальная горизонтальная радиация. Часто используется в других приложениях — даёт более высокие цифры на горизонтальной плоскости.</div>
+            </div>
+          </label>
+          <label class="radio-opt" id="rm-direct" onclick="selectRadModel('direct',this)">
+            <div class="radio-dot"></div>
+            <div>
+              <div class="radio-title">🎯 direct_radiation (прямая)</div>
+              <div class="radio-desc">Только прямая радиация на горизонталь, без рассеянной составляющей.</div>
+            </div>
+          </label>
+          <label class="radio-opt" id="rm-omgti" onclick="selectRadModel('omgti',this)">
+            <div class="radio-dot"></div>
+            <div>
+              <div class="radio-title">📐 global_tilted_irradiance (OM GTI)</div>
+              <div class="radio-desc">Open-Meteo сам считает GTI по заданному тилту. Требует параметр tilt в запросе.</div>
+            </div>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="sc">
+      <div class="sc-title">🌤 Источник погоды</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.7">
+        Температура, облачность, ветер. Можно оставить Open-Meteo или подключить OpenWeatherMap для текущей погоды.
+      </div>
+
+      <div class="src-row active" id="wxrow-om" onclick="selectWeatherSrc('om')">
+        <div class="src-radio"><div class="src-dot"></div></div>
+        <div class="src-body">
+          <div class="src-name">Open-Meteo <span class="src-tag free">Бесплатно</span></div>
+          <div class="src-desc">Температура · Облачность · Ветер — без ключа.</div>
+          <div class="src-url">api.open-meteo.com</div>
+        </div>
+        <div class="src-toggle"><div class="toggle-track src-track"><div class="toggle-thumb src-thumb"></div></div></div>
+      </div>
+
+      <div class="src-row" id="wxrow-owm" onclick="selectWeatherSrc('owm')">
+        <div class="src-radio"><div class="src-dot"></div></div>
+        <div class="src-body">
+          <div class="src-name">OpenWeatherMap <span class="src-tag key">Ключ нужен</span></div>
+          <div class="src-desc">Температура · Облачность · Ветер — альтернативный источник.</div>
+          <div class="src-url">api.openweathermap.org</div>
+        </div>
+        <div class="src-toggle"><div class="toggle-track src-track"><div class="toggle-thumb src-thumb"></div></div></div>
+      </div>
+      <div class="src-key-block" id="wxkey-owm" style="display:none">
+        <div class="srow-name" style="margin-bottom:6px">API ключ OpenWeatherMap</div>
+        <input type="text" class="input-field" id="set-owm-key" placeholder="Ваш API ключ">
+        <div class="api-note">↗ <a href="https://openweathermap.org/api" target="_blank">openweathermap.org/api</a> — бесплатно до 1000 запросов/сут</div>
+      </div>
+    </div>
+
+    <div class="sc">
+      <div class="sc-title">🖥 SNTP сервер <span style="font-size:12px;color:var(--muted);font-weight:500">(для ESP32)</span></div>
+      <div class="srow">
+        <input type="text" class="input-field" id="set-ntp" placeholder="pool.ntp.org" value="pool.ntp.org">
+      </div>
+    </div>
+
+    <div class="sc">
+      <div class="sc-title">☀️ Источник прогноза генерации</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.7">
+        Выбери один активный источник для расчёта прогноза солнечной генерации.
+      </div>
+
+      <div class="src-row active" id="srow-om" onclick="selectSolarSrc('om')">
+        <div class="src-radio"><div class="src-dot"></div></div>
+        <div class="src-body">
+          <div class="src-name">Open-Meteo <span class="src-tag free">Бесплатно</span></div>
+          <div class="src-desc">DNI · DHI · GTI · GHI — без ключа. Используется по умолчанию.</div>
+          <div class="src-url">api.open-meteo.com</div>
+        </div>
+        <div class="src-toggle"><div class="toggle-track src-track"><div class="toggle-thumb src-thumb"></div></div></div>
+      </div>
+
+      <div class="src-row" id="srow-fsolar" onclick="selectSolarSrc('fsolar')">
+        <div class="src-radio"><div class="src-dot"></div></div>
+        <div class="src-body">
+          <div class="src-name">Forecast.Solar <span class="src-tag free">Бесплатно</span></div>
+          <div class="src-desc">Специализирован для PV-систем. Говорят — самый точный irradiance для солнечных панелей.</div>
+          <div class="src-url">api.forecast.solar</div>
+        </div>
+        <div class="src-toggle"><div class="toggle-track src-track"><div class="toggle-thumb src-thumb"></div></div></div>
+      </div>
+      <div class="src-key-block" id="key-fsolar" style="display:none">
+        <div class="srow-name" style="margin-bottom:6px">API ключ Forecast.Solar <span style="color:var(--muted)">(необязательно, для выше лимита)</span></div>
+        <input type="text" class="input-field" id="set-fsolar-key" placeholder="Без ключа — бесплатный план">
+        <div class="api-note">↗ <a href="https://forecast.solar" target="_blank">forecast.solar</a> — бесплатно до 12 запросов/час</div>
+      </div>
+    </div>
+
+    <div class="sc">
+      <div class="sc-title">🔄 Авто-обновление</div>
+      <div class="srow">
+        <div class="srow-head"><span class="srow-name">Интервал обновления</span><span class="srow-val" id="sv-intv">30 мин</span></div>
+        <input type="range" min="5" max="120" value="30" step="5" id="set-intv" oninput="onIntervalChange()">
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:4px">
+          <span>5 мин</span><span>30 мин</span><span>1 час</span><span>2 часа</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /sub-sources -->
+
+  <!-- ── LOCATION SETTINGS ── -->
+  <div id="sub-location" style="display:none">
+
+    <div class="sc">
+      <div class="sc-title" style="margin-bottom:18px">📍 Расположение</div>
+
+      <button class="btn btn-green" onclick="detectGPS()" style="width:100%;padding:12px;font-size:14px;margin-bottom:16px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px">
+        <span>⊕</span> Получить геолокацию автоматически
+      </button>
+
+      <div class="section-divider">или введи вручную</div>
+
+      <div class="srow" style="margin-bottom:14px">
+        <div class="srow-head"><span class="srow-name">Поиск по названию</span></div>
+        <div class="pair">
+          <input type="text" class="input-field" id="city-input" placeholder="Например: Борисполь, Kyiv, Berlin">
+          <button class="btn btn-green" onclick="searchCity()" style="white-space:nowrap">🔍 Найти</button>
+        </div>
+        <div class="geo-note" id="city-status"></div>
+      </div>
+
+      <div class="srow-head" style="margin-bottom:8px">
+        <span class="srow-name">Координаты и часовой пояс</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;margin-bottom:10px">
+        <div>
+          <div style="font-size:10px;color:var(--muted);margin-bottom:4px;font-weight:600">Широта</div>
+          <input type="number" class="input-field" id="set-lat" placeholder="50.3527" step="0.0001" value="50.3527">
+        </div>
+        <div>
+          <div style="font-size:10px;color:var(--muted);margin-bottom:4px;font-weight:600">Долгота</div>
+          <input type="number" class="input-field" id="set-lon" placeholder="30.9550" step="0.0001" value="30.9550">
+        </div>
+        <div>
+          <div style="font-size:10px;color:var(--muted);margin-bottom:4px;font-weight:600">Часовой пояс</div>
+          <select class="input-field" id="set-tz" style="cursor:pointer">
+            <option value="auto">Авто</option>
+            <option value="Europe/Kyiv" selected>Europe/Kyiv (UTC+3)</option>
+            <option value="Europe/Moscow">Europe/Moscow (UTC+3)</option>
+            <option value="Europe/Warsaw">Europe/Warsaw (UTC+2)</option>
+            <option value="Europe/Berlin">Europe/Berlin (UTC+2)</option>
+            <option value="Europe/London">Europe/London (UTC+1)</option>
+            <option value="UTC">UTC</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="loc-display" style="background:var(--subtle);border-radius:12px;padding:12px 14px;font-size:12px;margin-bottom:12px;line-height:1.7">
+        📍 Текущее: <b id="loc-display-name">Борисполь, Украина</b><br>
+        <span style="color:var(--muted)" id="loc-display-coords">50.3527°N · 30.9550°E</span>
+      </div>
+
+      <button class="btn btn-green" onclick="applyCoords()" style="width:100%;padding:11px;font-size:13px;border-radius:12px">
+        ✓ Применить координаты
+      </button>
+      <div class="geo-note" id="geo-status" style="margin-top:8px"></div>
+    </div>
+
+  </div><!-- /sub-location -->
+
+  <!-- SAVE BUTTON -->
+  <button class="btn btn-save" onclick="saveSettings()">💾 Сохранить все настройки</button>
+  <div class="saved-badge" id="saved-badge">✓ Настройки сохранены</div>
+
+</div><!-- /settings -->
+
+<!-- Status bar -->
+<div class="status-bar">
+  <div class="dot"></div>
+  <span id="status-txt">Загрузка...</span>
+</div>
+
+<footer>Солнечный прогноз · PWA</footer>
+
+</div><!-- /.wrap -->
+
+<!-- JS Modules -->
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
